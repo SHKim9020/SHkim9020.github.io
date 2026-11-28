@@ -157,6 +157,13 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       tooltip: "정지할 때까지 아래 블록을 반복합니다."
     },
     {
+      type: "control_stop",
+      message0: "실행 멈추기",
+      previousStatement: null,
+      colour: 25,
+      tooltip: "여기서 전체 코딩을 멈추고 다음 반복도 실행하지 않습니다. 출력은 마지막 상태를 유지합니다. 모터를 멈추려면 앞에 모터 정지를 넣으세요. 다시 실행하거나 보드를 재시작하면 처음부터 실행합니다."
+    },
+    {
       type: "control_wait",
       message0: "%1 초 기다리기",
       args0: [{ type: "input_value", name: "SECONDS", check: "Number" }],
@@ -992,6 +999,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
         { kind: "block", type: "control_wait", inputs: { SECONDS: numberShadow(1) } },
         { kind: "block", type: "controls_repeat_ext", inputs: { TIMES: numberShadow(10) } },
         { kind: "block", type: "control_forever" },
+        { kind: "block", type: "control_stop" },
         { kind: "block", type: "controls_if" }
       ] },
       { kind: "category", name: "연산", colour: "230", contents: [
@@ -1532,6 +1540,14 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     };
     const pin = name => writer.u8(block.getFieldValue(name));
     switch (block.type) {
+      case "control_stop": {
+        // Park on a yielding WAIT/JUMP using existing runtime instructions.
+        // END would restart the loop, while a self-jump alone would busy-spin.
+        const halt = writer.position;
+        writer.u8(VM.WAIT); numberExpression(0.1);
+        writer.u8(VM.JUMP); writer.u16(halt);
+        return;
+      }
       case "control_wait":
         writer.u8(VM.WAIT); expression("SECONDS"); return;
       case "control_forever": {
@@ -2820,6 +2836,12 @@ uint16_t pianoFrequency(int key, uint8_t high) {
 
   async function executeStatement(block, functionDepth = 0) {
     switch (block.type) {
+      case "control_stop":
+        runCancelled = true;
+        aiSessionReady = false;
+        stopSpeechRecognition("실행 멈추기 블록에서 코딩을 마쳤습니다.");
+        toast("실행 멈추기 · 다시 실행하면 처음부터 시작합니다.");
+        return;
       case "control_wait":
         await executionSleep(Math.max(0, Number(await evaluate(inputBlock(block, "SECONDS"), functionDepth))) * 1000);
         return;
@@ -3370,6 +3392,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
   function cppStatement(block, indent = "  ") {
     const line = value => `${indent}${value}\n`;
     switch (block.type) {
+      case "control_stop": return line("while (true) { delay(100); } // 실행 멈추기 · 출력은 마지막 상태 유지");
       case "control_wait": return line(`delay((unsigned long)(${cppInput(block, "SECONDS")}) * 1000UL);`);
       case "control_forever":
         return line("while (true) {") + cppChain(block.getInputTargetBlock("DO"), `${indent}  `) + line("}");
