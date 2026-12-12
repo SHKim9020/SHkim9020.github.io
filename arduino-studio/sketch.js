@@ -57,7 +57,9 @@
       upload.disabled = compiling || uploading || !hexUrl;
       source.readOnly = uploading;
       board.disabled = uploading;
-      if (localCompiler) localCompiler.disabled = uploading;
+      if (localCompiler) {
+        localCompiler.disabled = uploading || board.value === "mega";
+      }
     }
     function invalidate() {
       if (hexUrl) URL.revokeObjectURL(hexUrl);
@@ -121,7 +123,32 @@
     });
 
     // Let the existing Arduino Web Uploader handle the actual USB write.
-    upload.addEventListener("click", (event) => {
+    upload.addEventListener("click", async (event) => {
+      if (board.value === "mega") {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        if (!navigator.serial || window.OneMakerCH340?.isAndroid || portBusy() || uploading || !hexUrl) {
+          status.textContent = "PC에서 시리얼 연결을 끊고 컴파일한 뒤 Mega USB 업로드를 누르세요.";
+          return;
+        }
+        uploading = true;
+        updateButtons();
+        try {
+          const port = await navigator.serial.requestPort();
+          const hex = await (await fetch(hexUrl)).text();
+          await window.OneMakerMegaUploader.upload(port, hex, percent => {
+            status.textContent = `Mega 스케치 업로드·검증 중 ${percent}%`;
+          });
+          status.textContent = "Mega 스케치가 설치되었습니다. 블록을 다시 쓰려면 런타임을 설치하세요.";
+          uploaded();
+        } catch (error) {
+          status.textContent = error.name === "NotFoundError" ? "USB 포트 선택이 취소되었습니다." : error.message;
+        } finally {
+          uploading = false;
+          updateButtons();
+        }
+        return;
+      }
       if (!document.querySelector("#usbUploaderScript")?.dataset.loaded) {
         event.stopImmediatePropagation();
         status.textContent = "USB 업로더를 불러오지 못했습니다. 인터넷에 연결한 뒤 새로고침해 주세요.";
