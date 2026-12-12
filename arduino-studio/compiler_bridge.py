@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 ORIGIN = "https://shkim9020.github.io"
 BOARDS = {
     "uno": "arduino:avr:uno",
+    "mega": "arduino:avr:mega:cpu=atmega2560",
     "nano": "arduino:avr:nano:cpu=atmega328",
     "nanoOldBootloader": "arduino:avr:nano:cpu=atmega328old",
 }

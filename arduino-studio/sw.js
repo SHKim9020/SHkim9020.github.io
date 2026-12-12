@@ -1,11 +1,12 @@
-const CACHE_NAME = "onemaker-arduino-studio-1.5.25";
+const CACHE_NAME = "onemaker-arduino-studio-1.6.0";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css?v=1.2.12",
-  "./app.js?v=1.5.24",
+  "./app.js?v=1.6.0",
   "./measurements.js?v=1.0.0",
-  "./sketch.js?v=1.1.0",
+  "./mega-uploader.js?v=1",
+  "./sketch.js?v=1.2.0",
   "./browser-avr-worker.mjs?v=1",
   "./browser-avr-core.mjs?v=1",
   "./cloud-config.js?v=1.0.0",

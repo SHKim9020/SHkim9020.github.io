@@ -8,7 +8,16 @@
 #include "servo_sweep.h"
 
 // OneMaker Arduino UNO/Nano Runtime 1.1.14
+#if defined(__AVR_ATmega2560__)
+static const char *RUNTIME_VERSION = "1.2.0";
+#else
 static const char *RUNTIME_VERSION = "1.1.14";
+#endif
+#if defined(__AVR_ATmega2560__)
+static const int ANALOG_LIMIT = NUM_ANALOG_INPUTS - 1;
+#else
+static const int ANALOG_LIMIT = 5;
+#endif
 static const uint8_t MAX_LINE = 180;
 static const uint8_t ONEMAKER_MAX_SERVOS = 4;
 static const uint8_t MAX_TRACKED_MOTORS = 4;
@@ -56,6 +65,9 @@ enum StatementOpcode : uint8_t {
   OP_HUSKY_ALGORITHM = 32,
   OP_TONE_HOLD = 33,
   OP_SERVO_SWEEP = 34
+#if defined(__AVR_ATmega2560__)
+  , OP_NEO_STRIP_BEGIN = 35, OP_NEO_STRIP_SET = 36, OP_NEO_STRIP_CLEAR = 37
+#endif
 };
 
 enum ExpressionOpcode : uint8_t {
@@ -140,6 +152,10 @@ uint8_t oledAddress = 0x3C;
 bool oledReady = false;
 uint8_t oledScale = 1;
 Adafruit_NeoPixel *pixels = nullptr;
+#if defined(__AVR_ATmega2560__)
+Adafruit_NeoPixel neoStrips[7];
+bool mp3HardwareSerial = false;
+#endif
 SoftwareSerial *bluetooth = nullptr;
 SoftwareSerial *mp3Serial = nullptr;
 Print *controlOutput = &Serial;
@@ -216,7 +232,7 @@ int readDust(uint8_t ledPin, uint8_t analogIndex) {
   pinMode(ledPin, OUTPUT);
   digitalWrite(ledPin, LOW);
   delayMicroseconds(280);
-  int value = analogRead(A0 + constrain(analogIndex, 0, 5));
+  int value = analogRead(A0 + constrain(analogIndex, 0, ANALOG_LIMIT));
   delayMicroseconds(40);
   digitalWrite(ledPin, HIGH);
   delayMicroseconds(9680);
@@ -301,7 +317,11 @@ Servo *servoForPin(uint8_t pin) {
 }
 
 void sendMp3Command(uint8_t command, uint16_t parameter) {
+#if defined(__AVR_ATmega2560__)
+  if (!mp3Serial && !mp3HardwareSerial) return;
+#else
   if (!mp3Serial) return;
+#endif
   uint8_t packet[10] = {
     0x7E, 0xFF, 0x06, command, 0x00,
     (uint8_t)(parameter >> 8), (uint8_t)parameter, 0x00, 0x00, 0xEF
@@ -309,18 +329,33 @@ void sendMp3Command(uint8_t command, uint16_t parameter) {
   uint16_t checksum = 0 - (0xFF + 0x06 + command + packet[4] + packet[5] + packet[6]);
   packet[7] = checksum >> 8;
   packet[8] = checksum;
-  mp3Serial->listen();
-  mp3Serial->write(packet, sizeof(packet));
+#if defined(__AVR_ATmega2560__)
+  if (mp3HardwareSerial) Serial1.write(packet, sizeof(packet));
+  else
+#endif
+  {
+    mp3Serial->listen();
+    mp3Serial->write(packet, sizeof(packet));
+  }
   delay(120);
 }
 
 bool initializeMp3(uint8_t rx, uint8_t tx) {
   if (rx == tx) return false;
   if (mp3Serial) delete mp3Serial;
-  mp3Serial = new SoftwareSerial(rx, tx);
-  if (!mp3Serial) return false;
-  mp3Serial->begin(9600);
-  mp3Serial->listen();
+#if defined(__AVR_ATmega2560__)
+  mp3Serial = nullptr;
+  if (mp3HardwareSerial) Serial1.end();
+  mp3HardwareSerial = rx == 19 && tx == 18;
+  if (mp3HardwareSerial) Serial1.begin(9600);
+  else
+#endif
+  {
+    mp3Serial = new SoftwareSerial(rx, tx);
+    if (!mp3Serial) return false;
+    mp3Serial->begin(9600);
+    mp3Serial->listen();
+  }
   delay(100);
   sendMp3Command(0x0C, 0);  // Reset, matching DFRobotDFPlayerMini begin().
   delay(2200);              // DFPlayer and microSD cold-start time.
@@ -431,6 +466,34 @@ void neoSet(int index, int red, int green, int blue) {
   while (first < end) pixels->setPixelColor(first++, color);
   pixels->show();
 }
+
+#if defined(__AVR_ATmega2560__)
+Adafruit_NeoPixel *neoStrip(int channel) {
+  return channel >= 1 && channel <= 7 ? &neoStrips[channel - 1] : nullptr;
+}
+void beginNeoStrip(int channel, int pin, int count) {
+  auto strip = neoStrip(channel);
+  if (!strip || pin < 2 || pin > 53) return;
+  strip->updateType(NEO_GRB + NEO_KHZ800);
+  strip->setPin(pin);
+  strip->updateLength(constrain(count, 1, 60));
+  strip->begin();
+  strip->clear();
+  strip->show();
+}
+void writeNeoStrip(int channel, int index, int red, int green, int blue) {
+  auto strip = neoStrip(channel);
+  if (!strip || index < 0 || index >= strip->numPixels()) return;
+  strip->setPixelColor(index, constrain(red, 0, 255), constrain(green, 0, 255), constrain(blue, 0, 255));
+  strip->show();
+}
+void clearNeoStrip(int channel) {
+  if (auto strip = neoStrip(channel)) {
+    strip->clear();
+    strip->show();
+  }
+}
+#endif
 
 void lcdExpander(uint8_t value) {
   Wire.beginTransmission(lcdAddress);
@@ -647,7 +710,7 @@ VmValue evaluateStoredExpression(uint16_t &address) {
       numeric = index < VM_MAX_VARIABLES ? vmVariables[index] : 0;
     } else if (opcode == EX_ANALOG) {
       uint8_t analogPin = programByte(address++);
-      numeric = analogRead(A0 + clampLong(analogPin, 0, 5));
+      numeric = analogRead(A0 + clampLong(analogPin, 0, ANALOG_LIMIT));
     } else if (opcode == EX_DIGITAL) {
       uint8_t pin = programByte(address++);
       pinMode(pin, INPUT);
@@ -770,7 +833,12 @@ void loadStoredProgram() {
 
 void stopOutputs() {
   for (uint8_t index = 0; index < motorPinCount; index++) analogWrite(motorPins[index], 0);
+#if defined(__AVR_ATmega2560__)
+  for (uint8_t channel = 1; channel <= 7; channel++) clearNeoStrip(channel);
+  if (mp3HardwareSerial) sendMp3Command(0x16, 0);
+#else
   PORTB &= 0xF0;
+#endif
   if (lastTonePin >= 0) noTone(lastTonePin);
   if (mp3Serial) sendMp3Command(0x16, 0);
 }
@@ -922,6 +990,21 @@ void executeStoredProgramStep() {
       pixels->clear();
       pixels->show();
     }
+#if defined(__AVR_ATmega2560__)
+  } else if (opcode == OP_NEO_STRIP_BEGIN) {
+    uint8_t channel = programByte(vmProgramCounter++);
+    uint8_t pin = programByte(vmProgramCounter++);
+    beginNeoStrip(channel, pin, readStoredNumber());
+  } else if (opcode == OP_NEO_STRIP_SET) {
+    uint8_t channel = programByte(vmProgramCounter++);
+    int index = readStoredNumber();
+    int red = readStoredNumber();
+    int green = readStoredNumber();
+    int blue = readStoredNumber();
+    writeNeoStrip(channel, index, red, green, blue);
+  } else if (opcode == OP_NEO_STRIP_CLEAR) {
+    clearNeoStrip(programByte(vmProgramCounter++));
+#endif
   } else if (opcode == OP_MP3_BEGIN) {
     uint8_t rx = programByte(vmProgramCounter++);
     uint8_t tx = programByte(vmProgramCounter++);
@@ -1054,7 +1137,7 @@ void handleQuery(char *id, char *operation, char **args, uint8_t count) {
     pinMode(pin, INPUT);
     sendNumber(id, digitalRead(pin));
   } else if (!strcmp(operation, "AR") && count >= 1) {
-    sendNumber(id, analogRead(A0 + constrain(tokenInt(args[0]), 0, 5)));
+    sendNumber(id, analogRead(A0 + constrain(tokenInt(args[0]), 0, ANALOG_LIMIT)));
   } else if (!strcmp(operation, "BUTTON") && count >= 1) {
     uint8_t pin = tokenInt(args[0]);
     pinMode(pin, INPUT);
@@ -1134,6 +1217,14 @@ void handleCommand(char *operation, char **args, uint8_t count) {
   } else if (!strcmp(operation, "NEOCLEAR") && pixels) {
     pixels->clear();
     pixels->show();
+#if defined(__AVR_ATmega2560__)
+  } else if (!strcmp(operation, "NEOSTRIPBEGIN") && count >= 3) {
+    beginNeoStrip(tokenInt(args[0]), tokenInt(args[1]), tokenInt(args[2]));
+  } else if (!strcmp(operation, "NEOSTRIPSET") && count >= 5) {
+    writeNeoStrip(tokenInt(args[0]), tokenInt(args[1]), tokenInt(args[2]), tokenInt(args[3]), tokenInt(args[4]));
+  } else if (!strcmp(operation, "NEOSTRIPCLEAR") && count >= 1) {
+    clearNeoStrip(tokenInt(args[0]));
+#endif
   } else if (!strcmp(operation, "MP3BEGIN") && count >= 2) {
     int volume = count >= 3 ? constrain(tokenInt(args[2]), 0, 30) : 20;
     if (initializeMp3(tokenInt(args[0]), tokenInt(args[1]))) {

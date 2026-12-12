@@ -26,6 +26,7 @@ long random(long n){++randomCalls; return n/2;}
 long micros(){return 123;}
 void randomSeed(long){}
 // HELPERS
+static constexpr int ANALOG_LIMIT = 5;
 // ENUM
 struct VmValue{float number=0;String text;bool isText=false;};
 VmValue numberValue(float v){VmValue r;r.number=v;return r;}

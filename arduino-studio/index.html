@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="application-name" content="OneMaker Arduino Studio">
-  <title>OneMaker Arduino UNO·Nano Studio</title>
+  <title>OneMaker Arduino Studio</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -18,7 +18,7 @@
   <header class="topbar">
     <a class="brand" href="./" aria-label="OneMaker Arduino Studio">
       <span class="brand-mark">OM</span>
-      <span><b>OneMaker</b><small>ARDUINO UNO·NANO STUDIO</small></span>
+      <span><b>OneMaker</b><small>ARDUINO UNO · NANO · MEGA</small></span>
     </a>
     <label class="project-name">
       <span>프로젝트</span>
@@ -56,7 +56,7 @@
           <button id="pasteBtn">붙여넣기</button>
           <button id="deleteBtn">삭제</button>
         </div>
-        <div class="toolbar-hint">UNO·Nano의 핀 번호와 연결한 부품을 블록에서 선택하세요.</div>
+        <div class="toolbar-hint">선택한 보드에 맞는 핀 번호를 블록에서 선택하세요.</div>
         <div class="toolbar-group">
           <button id="zoomOutBtn">−</button>
           <button id="zoomResetBtn">100%</button>
@@ -96,16 +96,17 @@
         <div class="board-card">
           <div class="board-title">
             <div><small>선택 보드</small><h2 id="boardTitle">Arduino UNO R3</h2></div>
-            <span class="board-badge">ATmega328P</span>
+            <span id="boardChip" class="board-badge">ATmega328P</span>
           </div>
           <label class="board-select-label">보드 종류
             <select id="boardType">
               <option value="uno">Arduino UNO R3</option>
               <option value="nano">Arduino Nano</option>
               <option value="nanoOldBootloader">Arduino Nano 구형 부트로더</option>
+              <option value="mega">Arduino Mega 2560</option>
             </select>
           </label>
-          <div class="board-visual" aria-label="Arduino UNO와 Nano 공통 핀 안내">
+          <div id="classicBoardPinout" class="board-visual" aria-label="Arduino UNO와 Nano 공통 핀 안내">
             <div class="pin-row analog"><span>A0</span><span>A1</span><span>A2</span><span>A3</span><span>A4·SDA</span><span>A5·SCL</span></div>
             <div class="uno-board">
               <span class="usb-port"></span>
@@ -114,6 +115,11 @@
               <strong>UNO · NANO</strong>
             </div>
             <div class="pin-row digital"><span>D2</span><span>D3~</span><span>D4</span><span>D5~</span><span>D6~</span><span>D7</span><span>D8</span><span>D9~</span><span>D10~</span><span>D11~</span><span>D12</span><span>D13</span></div>
+          </div>
+          <div id="megaBoardPinout" class="studio-guide" hidden>
+            <p><b>Mega 2560</b> · D2~D53 · A0~A15</p>
+            <p>I²C D20(SDA)·D21(SCL) · MP3 Serial1 D18(TX)·D19(RX)</p>
+            <p>디오라마 네오픽셀은 ‘Mega 네오픽셀 채널’ 블록을 이용해 D22~D28로 분리할 수 있습니다.</p>
           </div>
         </div>
 
@@ -129,10 +135,11 @@
           </div>
         </div>
 
+
         <div class="settings-card mode-note">
           <h3>실행 방식</h3>
-          <p><b>보드에 저장·실행</b>을 누르면 블록 프로그램이 UNO·Nano의 EEPROM에 저장됩니다. 저장 후 USB를 분리해도 보드가 단독으로 실행됩니다.</p>
-          <p class="mode-limit">프로그램 저장 공간은 최대 약 1KB이며, 수업용 중소 규모 블록 프로젝트에 적합합니다.</p>
+          <p><b>보드에 저장·실행</b>을 누르면 블록 프로그램이 선택한 보드의 EEPROM에 저장됩니다. 저장 후 USB를 분리해도 보드가 단독으로 실행됩니다.</p>
+          <p class="mode-limit">저장 한도는 UNO·Nano 1,015바이트, Mega 4,087바이트입니다.</p>
         </div>
 
         <div class="settings-card ai-mode-note">
@@ -143,7 +150,7 @@
 
         <div class="settings-card pin-warning">
           <h3>핀 사용 주의</h3>
-          <p>D0·D1은 USB 시리얼과 겹쳐 기본 목록에서 제외했습니다. UNO·Nano에는 진짜 아날로그 출력(DAC)이 없으므로 PWM 출력 블록을 사용합니다. I²C LCD·OLED·HuskyLens는 A4(SDA)·A5(SCL)를 사용합니다.</p>
+          <p>D0·D1은 USB 시리얼과 겹쳐 기본 목록에서 제외했습니다. UNO·Nano에는 진짜 아날로그 출력(DAC)이 없으므로 PWM 출력 블록을 사용합니다. UNO·Nano의 I²C LCD·OLED·HuskyLens는 A4(SDA)·A5(SCL)을 사용합니다. Mega는 D20(SDA)·D21(SCL)을 사용합니다.</p>
         </div>
       </section>
 
@@ -215,13 +222,14 @@
 
       <section class="tab-panel sketch-panel" data-panel="sketch">
         <div class="panel-head">
-          <div><h3>Arduino C++ 텍스트 업로드</h3><p>프로그램 설치 없이 브라우저에서 컴파일하고 UNO·Nano에 올립니다.</p></div>
+          <div><h3>Arduino C++ 텍스트 업로드</h3><p>UNO·Nano는 브라우저에서 컴파일합니다. Mega 텍스트 코드는 PC의 Arduino CLI로 컴파일합니다.</p></div>
         </div>
         <div class="studio-tools">
           <label>보드 <select id="sketchBoard">
             <option value="uno">Arduino UNO R3</option>
             <option value="nano">Nano (ATmega328P)</option>
             <option value="nanoOldBootloader">Nano (구형 부트로더)</option>
+            <option value="mega">Arduino Mega 2560 (로컬 컴파일)</option>
           </select></label>
           <button type="button" id="sketchCompile" class="outline" disabled>컴파일</button>
           <button type="button" id="sketchUpload" class="primary" arduino-uploader verify disabled>USB 업로드 <span class="upload-progress"></span></button>
@@ -290,8 +298,8 @@ python compiler_bridge.py</pre>
     <form method="dialog" class="dialog-card firmware-card">
       <button class="dialog-close" value="cancel" aria-label="닫기">×</button>
       <span class="step-chip">보드당 처음 1번</span>
-      <h2>OneMaker Arduino 런타임 1.1.14 설치</h2>
-      <p>서보모터 1도씩 시간 지정 이동과 TTP229 터치 피아노를 지원하는 1.1.14를 설치합니다. 설치 중에는 시리얼 모니터와 Arduino IDE를 닫아주세요.</p>
+      <h2>OneMaker Arduino 런타임 설치</h2>
+      <p>보드에 맞는 런타임을 선택하세요. 설치 중에는 시리얼 모니터와 Arduino IDE를 닫아 주세요.</p>
       <div class="firmware-options">
         <button type="button" arduino-uploader hex-href="https://raw.githubusercontent.com/SHKim9020/SHkim9020.github.io/main/arduino-studio/firmware/onemaker_runtime-1.1.14.hex" board="uno" verify>
           Arduino UNO에 1.1.14 설치 <span class="upload-progress"></span>
@@ -302,6 +310,10 @@ python compiler_bridge.py</pre>
         <button type="button" arduino-uploader hex-href="https://raw.githubusercontent.com/SHKim9020/SHkim9020.github.io/main/arduino-studio/firmware/onemaker_runtime-1.1.14.hex" board="nanoOldBootloader" verify>
           Nano 구형 부트로더에 1.1.14 설치 <span class="upload-progress"></span>
         </button>
+        <button id="megaFirmwareInstall" type="button">
+          Mega 2560에 1.2.0 설치 <span class="upload-progress"></span>
+        </button>
+        <p id="megaFirmwareStatus" role="status">Mega 런타임 설치는 PC Chrome 또는 Edge의 USB 연결을 사용합니다.</p>
       </div>
       <ol class="mini-steps">
         <li>설치가 끝나면 보드가 자동으로 재시작됩니다.</li>
@@ -332,7 +344,7 @@ python compiler_bridge.py</pre>
     <div class="dialog-card save-board-card">
       <span class="step-chip upload-chip">USB 없이 단독 실행</span>
       <h2 id="saveBoardTitle">보드에 저장 중</h2>
-      <p id="saveBoardMessage">블록 프로그램을 UNO·Nano의 EEPROM으로 보내고 있습니다.</p>
+      <p id="saveBoardMessage">블록 프로그램을 보드의 EEPROM으로 보내고 있습니다.</p>
       <progress id="saveBoardProgress" max="100" value="0"></progress>
       <div id="saveBoardResult" class="save-board-result">USB 연결을 유지하세요.</div>
       <button id="closeSaveBoardDialogBtn" class="wide" type="button" disabled>닫기</button>
@@ -417,8 +429,9 @@ python compiler_bridge.py</pre>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="cloud-config.js?v=1.0.0"></script>
   <script src="measurements.js?v=1.0.0"></script>
-  <script src="sketch.js?v=1.1.0"></script>
-  <script src="app.js?v=1.5.24"></script>
+  <script src="mega-uploader.js?v=1"></script>
+  <script src="sketch.js?v=1.2.0"></script>
+  <script src="app.js?v=1.6.0"></script>
   <script src="cloud.js?v=1.0.1"></script>
 </body>
 </html>

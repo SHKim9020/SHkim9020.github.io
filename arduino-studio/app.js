@@ -17,6 +17,12 @@
   const SIDE_PANEL_KEY = "onemaker-arduino-studio-side-collapsed";
   const RUNTIME_VERSION = "1.1.14";
   const EEPROM_PROGRAM_LIMIT = 1015;
+  const MEGA_RUNTIME_VERSION = "1.2.0";
+  const MEGA_PROGRAM_LIMIT = 4087;
+  const isMega = () => $("#boardType")?.value === "mega";
+  const programLimit = () => isMega() ? MEGA_PROGRAM_LIMIT : EEPROM_PROGRAM_LIMIT;
+  const expectedRuntimeVersion = () => isMega() ? MEGA_RUNTIME_VERSION : RUNTIME_VERSION;
+  const neoChannels = Array.from({ length: 7 }, (_, i) => [String(i + 1), String(i + 1)]);
   const LIVE_LOOP_DELAY_MS = 16;
   const EXECUTION_SLICE_MS = 12;
   const EXECUTION_SLICE_STEPS = 40;
@@ -84,6 +90,9 @@
   const digitalOptions = DIGITAL_PINS.map(pin => [`D${pin}`, String(pin)]);
   const pwmOptions = PWM_PINS.map(pin => [`D${pin} (PWM)`, String(pin)]);
   const analogOptions = ANALOG_PINS.map((pin, index) => [pin, String(index)]);
+  const digitalFields = () => isMega() ? Array.from({ length: 52 }, (_, i) => [`D${i + 2}`, String(i + 2)]) : digitalOptions;
+  const analogFields = () => isMega() ? Array.from({ length: 16 }, (_, i) => [`A${i}`, String(i)]) : analogOptions;
+  const pwmFields = () => isMega() ? [...Array.from({ length: 12 }, (_, i) => i + 2), 44, 45, 46].map(pin => [`D${pin} (PWM)`, String(pin)]) : pwmOptions;
 
   const PIANO_NOTES = [554,622,740,831,932,523,587,659,698,784,880,988,1047,1175,1319,1397];
   const TTP229_CPP = `uint8_t readTtp229(uint8_t scl, uint8_t sdo) {
@@ -190,7 +199,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
           name: "SENSOR",
           options: [["조도", "light"], ["토양수분", "soil"], ["가변저항", "pot"], ["아날로그", "analog"]]
         },
-        { type: "field_dropdown", name: "PIN", options: analogOptions }
+        { type: "field_dropdown", name: "PIN", options: analogFields }
       ],
       output: "Number",
       colour: 155
@@ -198,35 +207,35 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     {
       type: "sensor_light",
       message0: "조도센서 %1 핀 값",
-      args0: [{ type: "field_dropdown", name: "PIN", options: analogOptions }],
+      args0: [{ type: "field_dropdown", name: "PIN", options: analogFields }],
       output: "Number",
       colour: 250
     },
     {
       type: "sensor_soil",
       message0: "토양수분센서 %1 핀 값",
-      args0: [{ type: "field_dropdown", name: "PIN", options: analogOptions }],
+      args0: [{ type: "field_dropdown", name: "PIN", options: analogFields }],
       output: "Number",
       colour: 250
     },
     {
       type: "sensor_push_button",
       message0: "푸시 버튼 스위치 %1 핀 눌림 상태",
-      args0: [{ type: "field_dropdown", name: "PIN", options: digitalOptions }],
+      args0: [{ type: "field_dropdown", name: "PIN", options: digitalFields }],
       output: "Boolean",
       colour: 250
     },
     {
       type: "sensor_tact_button",
       message0: "택트 스위치 %1 핀 눌림 상태",
-      args0: [{ type: "field_dropdown", name: "PIN", options: digitalOptions }],
+      args0: [{ type: "field_dropdown", name: "PIN", options: digitalFields }],
       output: "Boolean",
       colour: 250
     },
     {
       type: "pin_digital_read",
       message0: "디지털 입력 핀 %1 값",
-      args0: [{ type: "field_dropdown", name: "PIN", options: digitalOptions }],
+      args0: [{ type: "field_dropdown", name: "PIN", options: digitalFields }],
       output: "Number",
       colour: 65,
       tooltip: "선택한 디지털 핀을 INPUT으로 설정하고 0(LOW) 또는 1(HIGH)을 읽습니다."
@@ -234,7 +243,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     {
       type: "pin_analog_read",
       message0: "아날로그 입력 핀 %1 값",
-      args0: [{ type: "field_dropdown", name: "PIN", options: analogOptions }],
+      args0: [{ type: "field_dropdown", name: "PIN", options: analogFields }],
       output: "Number",
       colour: 65,
       tooltip: "선택한 아날로그 핀에서 0~1023 값을 읽습니다."
@@ -243,7 +252,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "pin_digital_write",
       message0: "디지털 출력 핀 %1 %2",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "field_dropdown", name: "STATE", options: [["HIGH", "1"], ["LOW", "0"]] }
       ],
       previousStatement: null,
@@ -255,7 +264,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "pin_pwm_write",
       message0: "PWM 출력 핀 %1 값 %2",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: pwmOptions },
+        { type: "field_dropdown", name: "PIN", options: pwmFields },
         { type: "input_value", name: "VALUE", check: "Number" }
       ],
       previousStatement: null,
@@ -267,7 +276,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     {
       type: "sensor_button",
       message0: "터치센서 %1 감지?",
-      args0: [{ type: "field_dropdown", name: "PIN", options: digitalOptions }],
+      args0: [{ type: "field_dropdown", name: "PIN", options: digitalFields }],
       output: "Boolean",
       colour: 155,
       tooltip: "터치센서의 디지털 출력이 HIGH(1)이면 참이 됩니다."
@@ -276,8 +285,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "sensor_ultrasonic",
       message0: "초음파센서 (trig %1, echo %2) 거리 (cm)",
       args0: [
-        { type: "field_dropdown", name: "TRIG", options: digitalOptions },
-        { type: "field_dropdown", name: "ECHO", options: digitalOptions }
+        { type: "field_dropdown", name: "TRIG", options: digitalFields },
+        { type: "field_dropdown", name: "ECHO", options: digitalFields }
       ],
       output: "Number",
       inputsInline: true,
@@ -288,7 +297,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       message0: "%1 핀 %2의 %3",
       args0: [
         { type: "field_dropdown", name: "TYPE", options: dhtTypeOptions },
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "field_dropdown", name: "FIELD", options: [["온도(℃)", "temperature"], ["습도(%)", "humidity"]] }
       ],
       output: "Number",
@@ -299,7 +308,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       message0: "온습도센서 %1 핀 %2 %3 값",
       args0: [
         { type: "field_dropdown", name: "TYPE", options: dhtTypeOptions },
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "field_dropdown", name: "FIELD", options: [["온도", "temperature"], ["습도", "humidity"]] }
       ],
       output: "Number",
@@ -310,8 +319,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "sensor_dust",
       message0: "미세먼지센서 (LED %1, OUT %2) 값 (μg/m³)",
       args0: [
-        { type: "field_dropdown", name: "LED_PIN", options: digitalOptions },
-        { type: "field_dropdown", name: "ANALOG_PIN", options: analogOptions }
+        { type: "field_dropdown", name: "LED_PIN", options: digitalFields },
+        { type: "field_dropdown", name: "ANALOG_PIN", options: analogFields }
       ],
       output: "Number",
       inputsInline: true,
@@ -413,7 +422,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "led_digital",
       message0: "LED 핀 %1 %2",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "field_dropdown", name: "STATE", options: [["켜기", "1"], ["끄기", "0"]] }
       ],
       previousStatement: null,
@@ -424,7 +433,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "led_pwm",
       message0: "LED 밝기 핀 %1 값 %2",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: pwmOptions },
+        { type: "field_dropdown", name: "PIN", options: pwmFields },
         { type: "input_value", name: "VALUE", check: "Number" }
       ],
       previousStatement: null,
@@ -436,8 +445,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "motor_set",
       message0: "DC모터 IN1 %1 IN2 %2 속도 %3",
       args0: [
-        { type: "field_dropdown", name: "IN1", options: pwmOptions },
-        { type: "field_dropdown", name: "IN2", options: pwmOptions },
+        { type: "field_dropdown", name: "IN1", options: pwmFields },
+        { type: "field_dropdown", name: "IN2", options: pwmFields },
         { type: "input_value", name: "SPEED", check: "Number" }
       ],
       previousStatement: null,
@@ -450,8 +459,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "motor_stop",
       message0: "DC모터 IN1 %1 IN2 %2 정지",
       args0: [
-        { type: "field_dropdown", name: "IN1", options: pwmOptions },
-        { type: "field_dropdown", name: "IN2", options: pwmOptions }
+        { type: "field_dropdown", name: "IN1", options: pwmFields },
+        { type: "field_dropdown", name: "IN2", options: pwmFields }
       ],
       previousStatement: null,
       nextStatement: null,
@@ -461,7 +470,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "servo_write",
       message0: "서보모터 %1 번 핀 %2 각도로 회전",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "input_value", name: "ANGLE", check: "Number" }
       ],
       previousStatement: null,
@@ -473,7 +482,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "servo_write_for",
       message0: "서보모터 %1 번 핀 %2 ~ %3 각도로 %4 초 동안 1도씩 회전",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "input_value", name: "FROM", check: "Number" },
         { type: "input_value", name: "TO", check: "Number" },
         { type: "input_value", name: "SECONDS", check: "Number" }
@@ -486,7 +495,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     {
       type: "servo_detach",
       message0: "서보모터 %1 번 핀 연결 해제",
-      args0: [{ type: "field_dropdown", name: "PIN", options: digitalOptions }],
+      args0: [{ type: "field_dropdown", name: "PIN", options: digitalFields }],
       previousStatement: null,
       nextStatement: null,
       colour: 285
@@ -495,7 +504,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "dc_motor_digital",
       message0: "DC 모터 %1 핀 %2",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "field_dropdown", name: "STATE", options: [["켜기", "1"], ["끄기", "0"]] }
       ],
       previousStatement: null,
@@ -506,7 +515,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "dc_motor_pwm",
       message0: "DC 모터 %1 핀 세기 %2 출력 (0~255)",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: pwmOptions },
+        { type: "field_dropdown", name: "PIN", options: pwmFields },
         { type: "input_value", name: "VALUE", check: "Number" }
       ],
       previousStatement: null,
@@ -540,8 +549,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "ttp229_key",
       message0: "TTP229 SCL %1 SDO %2 누른 키 번호",
       args0: [
-        { type: "field_dropdown", name: "SCL", options: digitalOptions },
-        { type: "field_dropdown", name: "SDO", options: digitalOptions }
+        { type: "field_dropdown", name: "SCL", options: digitalFields },
+        { type: "field_dropdown", name: "SDO", options: digitalFields }
       ],
       output: "Number", inputsInline: true, colour: 35,
       tooltip: "TTP229 1개를 16키·active-LOW·2선 모드로 설정하세요. 처음 0.6초는 손을 떼세요. 안 누르면 0, 여러 키는 가장 작은 번호를 반환합니다. SCL/SDO는 서로 다른 핀을 사용하세요."
@@ -560,7 +569,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "buzzer_hold",
       message0: "피에조 핀 %1 주파수 %2 Hz 계속 연주 (0은 끄기)",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "input_value", name: "FREQ", check: "Number" }
       ],
       previousStatement: null, nextStatement: null, inputsInline: true, colour: 35,
@@ -570,7 +579,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "buzzer_note",
       message0: "피에조 핀 %1 음 %2 %3초 연주",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "field_dropdown", name: "NOTE", options: [
           ["도 (2093 Hz)", "2093"], ["레 (2349 Hz)", "2349"],
           ["미 (2637 Hz)", "2637"], ["파 (2794 Hz)", "2794"],
@@ -589,7 +598,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "buzzer_tone",
       message0: "피에조 핀 %1 주파수 %2 Hz %3초",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "input_value", name: "FREQ", check: "Number" },
         { type: "input_value", name: "SECONDS", check: "Number" }
       ],
@@ -601,7 +610,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     {
       type: "buzzer_stop",
       message0: "피에조 핀 %1 소리 끄기",
-      args0: [{ type: "field_dropdown", name: "PIN", options: digitalOptions }],
+      args0: [{ type: "field_dropdown", name: "PIN", options: digitalFields }],
       previousStatement: null,
       nextStatement: null,
       colour: 35
@@ -670,11 +679,35 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       nextStatement: null,
       colour: 195
     },
+
+    {
+      type: "neo_strip_begin",
+      message0: "Mega 네오픽셀 채널 %1 시작 핀 %2 개수 %3",
+      args0: [
+        { type: "field_dropdown", name: "CHANNEL", options: neoChannels },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
+        { type: "input_value", name: "COUNT", check: "Number" }
+      ], previousStatement: null, nextStatement: null, inputsInline: true, colour: 290
+    },
+    {
+      type: "neo_strip_set",
+      message0: "Mega 네오픽셀 채널 %1 번호 %2 R %3 G %4 B %5",
+      args0: [
+        { type: "field_dropdown", name: "CHANNEL", options: neoChannels },
+        ...["INDEX", "R", "G", "B"].map(name => ({ type: "input_value", name, check: "Number" }))
+      ], previousStatement: null, nextStatement: null, inputsInline: true, colour: 290
+    },
+    {
+      type: "neo_strip_clear",
+      message0: "Mega 네오픽셀 채널 %1 끄기",
+      args0: [{ type: "field_dropdown", name: "CHANNEL", options: neoChannels }],
+      previousStatement: null, nextStatement: null, colour: 290
+    },
     {
       type: "neo_begin",
       message0: "네오픽셀 시작 핀 %1 LED 개수 %2",
       args0: [
-        { type: "field_dropdown", name: "PIN", options: digitalOptions },
+        { type: "field_dropdown", name: "PIN", options: digitalFields },
         { type: "input_value", name: "COUNT", check: "Number" }
       ],
       previousStatement: null,
@@ -725,8 +758,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "mp3_begin",
       message0: "DFPlayer 시작 모듈 TX → RX %1 모듈 RX ← TX %2 볼륨 %3",
       args0: [
-        { type: "field_dropdown", name: "RX", options: digitalOptions },
-        { type: "field_dropdown", name: "TX", options: digitalOptions },
+        { type: "field_dropdown", name: "RX", options: digitalFields },
+        { type: "field_dropdown", name: "TX", options: digitalFields },
         { type: "input_value", name: "VOLUME", check: "Number" }
       ],
       previousStatement: null,
@@ -774,8 +807,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       type: "bt_begin",
       message0: "Bluetooth 시작 Arduino RX %1 TX %2 속도 %3",
       args0: [
-        { type: "field_dropdown", name: "RX", options: digitalOptions },
-        { type: "field_dropdown", name: "TX", options: digitalOptions },
+        { type: "field_dropdown", name: "RX", options: digitalFields },
+        { type: "field_dropdown", name: "TX", options: digitalFields },
         { type: "field_dropdown", name: "BAUD", options: [["9600", "9600"], ["38400", "38400"]] }
       ],
       previousStatement: null,
@@ -976,7 +1009,10 @@ uint16_t pianoFrequency(int key, uint8_t high) {
         { kind: "block", type: "neo_begin", inputs: { COUNT: numberShadow(8) } },
         { kind: "block", type: "neo_fill", fields: { COLOR: "255,0,0" }, inputs: { BRIGHTNESS: numberShadow(128) } },
         { kind: "block", type: "neo_set", inputs: { INDEX: numberShadow(0), R: numberShadow(255), G: numberShadow(0), B: numberShadow(0) } },
-        { kind: "block", type: "neo_clear" }
+        { kind: "block", type: "neo_clear" },
+        { kind: "block", type: "neo_strip_begin", inputs: { COUNT: numberShadow(8) } },
+        { kind: "block", type: "neo_strip_set", inputs: { INDEX: numberShadow(0), R: numberShadow(40), G: numberShadow(0), B: numberShadow(0) } },
+        { kind: "block", type: "neo_strip_clear" }
       ] },
       { kind: "category", name: "MP3", colour: "330", contents: [
         { kind: "block", type: "mp3_begin", fields: { RX: "10", TX: "11" }, inputs: { VOLUME: numberShadow(20) } },
@@ -1060,16 +1096,16 @@ uint16_t pianoFrequency(int key, uint8_t high) {
   }
 
   function populateSelects() {
-    const digitalHtml = digitalOptions.map(([label, value]) => `<option value="${value}">${label}</option>`).join("");
-    const analogHtml = analogOptions.map(([label, value]) => `<option value="${value}">${label}</option>`).join("");
+    const digitalHtml = digitalFields().map(([label, value]) => `<option value="${value}">${label}</option>`).join("");
+    const analogHtml = analogFields().map(([label, value]) => `<option value="${value}">${label}</option>`).join("");
     ["testPin", "testDigitalPin", "motorPin1", "motorPin2", "mp3RxPin", "mp3TxPin"].forEach(id => { $(`#${id}`).innerHTML = digitalHtml; });
     $("#testAnalogPin").innerHTML = analogHtml;
     $("#testPin").value = "13";
     $("#testDigitalPin").value = "2";
     $("#motorPin1").value = "5";
     $("#motorPin2").value = "6";
-    $("#mp3RxPin").value = "10";
-    $("#mp3TxPin").value = "11";
+    $("#mp3RxPin").value = isMega() ? "19" : "10";
+    $("#mp3TxPin").value = isMega() ? "18" : "11";
   }
 
   function bindEvents() {
@@ -1088,6 +1124,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     $("#openBtn").addEventListener("click", () => $("#openFile").click());
     $("#openFile").addEventListener("change", openProject);
     $("#firmwareBtn").addEventListener("click", openFirmwareDialog);
+    $("#megaFirmwareInstall").addEventListener("click", installMegaRuntime);
     $("#pwaInstallBtn").addEventListener("click", installPwa);
     $("#closePwaInstallDialogBtn").addEventListener("click", () => $("#pwaInstallDialog").close());
     $("#confirmPwaInstallDialogBtn").addEventListener("click", () => $("#pwaInstallDialog").close());
@@ -1217,9 +1254,17 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     const names = {
       uno: "Arduino UNO R3",
       nano: "Arduino Nano",
-      nanoOldBootloader: "Arduino Nano 구형 부트로더"
+      nanoOldBootloader: "Arduino Nano 구형 부트로더",
+      mega: "Arduino Mega 2560"
     };
     $("#boardTitle").textContent = names[$("#boardType").value];
+    $("#boardChip").textContent = isMega() ? "ATmega2560" : "ATmega328P";
+    $("#classicBoardPinout").hidden = isMega();
+    $("#classicBoardPinout").style.display = isMega() ? "none" : "";
+    $("#megaBoardPinout").hidden = !isMega();
+    populateSelects();
+    codeDirty = true;
+    scheduleCodeRefresh();
     scheduleAutosave();
   }
 
@@ -1246,6 +1291,35 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     $("#firmwareDialog").showModal();
   }
 
+  async function installMegaRuntime() {
+    const button = $("#megaFirmwareInstall");
+    const status = $("#megaFirmwareStatus");
+    if (!navigator.serial || window.OneMakerCH340?.isAndroid) {
+      status.textContent = "Mega 런타임은 PC Chrome 또는 Edge에서 설치하세요.";
+      return;
+    }
+    if (serialConnected || serialOpening || serialDisconnecting) {
+      status.textContent = "USB 시리얼 연결을 먼저 끊어 주세요.";
+      return;
+    }
+    button.disabled = true;
+    try {
+      const port = await navigator.serial.requestPort({ filters: USB_SERIAL_FILTERS });
+      const hex = await fetch("./firmware/onemaker_runtime-mega-1.2.0.hex", { cache: "no-store" });
+      if (!hex.ok) throw new Error("Mega 펌웨어가 아직 배포되지 않았습니다.");
+      await window.OneMakerMegaUploader.upload(port, await hex.text(), percent => {
+        status.textContent = `Mega 런타임 설치·검증 중 ${percent}%`;
+      });
+      $("#boardType").value = "mega";
+      updateBoardTitle();
+      status.textContent = "Mega 런타임 설치 완료. 창을 닫고 ② USB 연결을 누르세요.";
+    } catch (error) {
+      status.textContent = error.name === "NotFoundError" ? "USB 포트 선택이 취소되었습니다." : error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   const VM = Object.freeze({
     END: 0, WAIT: 1, SET_VAR: 2, CHANGE_VAR: 3, DIGITAL_WRITE: 4, PWM_WRITE: 5,
     MOTOR: 6, SERVO: 7, TONE: 8, NO_TONE: 9, LCD_BEGIN: 10, LCD_PRINT: 11,
@@ -1253,7 +1327,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     MP3_PLAY: 17, MP3_VOLUME: 18, MP3_STOP: 19, BT_BEGIN: 20, BT_SEND: 21,
     SERIAL_PRINT: 22, JUMP: 23, JUMP_IF_FALSE: 24, REPEAT_START: 25, REPEAT_END: 26,
     BT_SEND_RAW: 27, BT_SET_NAME: 28, OLED_BEGIN: 29, OLED_PRINT: 30, OLED_CLEAR: 31,
-    HUSKY_ALGORITHM: 32, TONE_HOLD: 33, SERVO_SWEEP: 34
+    HUSKY_ALGORITHM: 32, TONE_HOLD: 33, SERVO_SWEEP: 34, NEO_STRIP_BEGIN: 35, NEO_STRIP_SET: 36, NEO_STRIP_CLEAR: 37
   });
 
   const EX = Object.freeze({
@@ -1662,6 +1736,15 @@ uint16_t pianoFrequency(int key, uint8_t high) {
         writer.u8(VM.OLED_CLEAR); return;
       case "husky_algorithm":
         writer.u8(VM.HUSKY_ALGORITHM); writer.u8(block.getFieldValue("ALGORITHM")); return;
+      case "neo_strip_begin":
+      case "neo_strip_set":
+      case "neo_strip_clear":
+        if (!isMega()) throw new Error("네오픽셀 채널 블록은 Arduino Mega 2560에서 사용하세요.");
+        writer.u8(block.type === "neo_strip_begin" ? VM.NEO_STRIP_BEGIN : block.type === "neo_strip_set" ? VM.NEO_STRIP_SET : VM.NEO_STRIP_CLEAR);
+        pin("CHANNEL");
+        if (block.type === "neo_strip_begin") { pin("PIN"); expression("COUNT"); }
+        if (block.type === "neo_strip_set") for (const key of ["INDEX", "R", "G", "B"]) expression(key);
+        return;
       case "neo_begin":
         writer.u8(VM.NEO_BEGIN); pin("PIN"); expression("COUNT"); return;
       case "neo_set":
@@ -1744,8 +1827,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     for (const body of context.foreverBodies) compileStatementChain(body, writer, context);
     for (const block of loops) compileStatementChain(block.getNextBlock(), writer, context);
     writer.u8(VM.END);
-    if (writer.position > EEPROM_PROGRAM_LIMIT) {
-      throw new Error(`프로그램이 ${writer.position}바이트입니다. UNO·Nano 저장 한도 ${EEPROM_PROGRAM_LIMIT}바이트보다 ${writer.position - EEPROM_PROGRAM_LIMIT}바이트 줄여주세요.`);
+    if (writer.position > programLimit()) {
+      throw new Error(`프로그램이 ${writer.position}바이트입니다. 선택 보드 저장 한도 ${programLimit()}바이트보다 ${writer.position - programLimit()}바이트 줄여주세요.`);
     }
     return { bytes: writer.bytes, setupLength };
   }
@@ -1797,8 +1880,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
 
     try {
       await ensureRuntime();
-      if (runtimeVersion !== RUNTIME_VERSION) {
-        throw new Error(`현재 런타임은 ${runtimeVersion || "이전 버전"}입니다. USB 연결을 끊고 ① 런타임 설치에서 ${RUNTIME_VERSION}을 다시 설치하세요.`);
+      if (runtimeVersion !== expectedRuntimeVersion()) {
+        throw new Error(`현재 런타임은 ${runtimeVersion || "이전 버전"}입니다. USB 연결을 끊고 ① 런타임 설치에서 ${expectedRuntimeVersion()}을 다시 설치하세요.`);
       }
       const program = compileStoredProgram();
       const checksum = program.bytes.reduce((sum, value) => (sum + value) & 0xffff, 0);
@@ -1826,7 +1909,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
       $("#saveBoardProgress").value = 100;
       $("#saveBoardTitle").textContent = "저장 및 실행 완료";
       $("#saveBoardMessage").textContent = "이제 USB를 분리해도 전원을 켜면 프로그램이 자동으로 실행됩니다.";
-      setSaveBoardResult("success", `저장 크기 ${program.bytes.length}/${EEPROM_PROGRAM_LIMIT}바이트 · I²C LCD, OLED, 네오픽셀, MP3, Bluetooth 포함`);
+      setSaveBoardResult("success", `저장 크기 ${program.bytes.length}/${programLimit()}바이트 · I²C LCD, OLED, 네오픽셀, MP3, Bluetooth 포함`);
       toast("보드에 저장했습니다. 프로그램이 바로 실행됩니다.");
     } catch (error) {
       console.error(error);
@@ -1914,12 +1997,12 @@ uint16_t pianoFrequency(int key, uint8_t high) {
         await sleep(430);
       }
       if (!runtimeReady) throw new Error("OneMaker 런타임 응답이 없습니다. 먼저 런타임을 다시 설치하세요.");
-      if (runtimeVersion !== RUNTIME_VERSION) {
-        toast(`현재 런타임 ${runtimeVersion || "확인 불가"} · ${RUNTIME_VERSION} 재설치가 필요합니다.`);
+      if (runtimeVersion !== expectedRuntimeVersion()) {
+        toast(`현재 런타임 ${runtimeVersion || "확인 불가"} · ${expectedRuntimeVersion()} 재설치가 필요합니다.`);
         if (!$("#firmwareDialog").open) $("#firmwareDialog").showModal();
       } else {
         const simultaneousBluetooth = serialTransport === "usb" && projectUsesBluetooth()
-          ? " · Bluetooth D2/D3 동시 사용"
+          ? " · Bluetooth 모듈 동시 사용"
           : "";
         toast(`${serialTransport === "bluetooth" ? "Bluetooth COM" : "USB"} · OneMaker Runtime ${runtimeVersion} 연결 완료${simultaneousBluetooth}`);
       }
@@ -2177,8 +2260,8 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     if (rx === tx) return toast("MP3 RX와 TX는 서로 다른 핀을 선택하세요.");
     try {
       await ensureRuntime();
-      if (runtimeVersion !== RUNTIME_VERSION) {
-        throw new Error(`MP3 안정화가 포함된 런타임 ${RUNTIME_VERSION}을 먼저 설치하세요.`);
+      if (runtimeVersion !== expectedRuntimeVersion()) {
+        throw new Error(`MP3 안정화가 포함된 런타임 ${expectedRuntimeVersion()}을 먼저 설치하세요.`);
       }
       const ready = waitForSerialLine(line => line === "MP3_READY", 6500);
       await sendLine(["C", "MP3BEGIN", rx, tx, clamp($("#mp3Volume").value, 0, 30)].join(","));
@@ -2982,6 +3065,15 @@ uint16_t pianoFrequency(int key, uint8_t high) {
         return sendAction("OLEDCLEAR");
       case "husky_algorithm":
         return sendAction("HUSKYALG", block.getFieldValue("ALGORITHM"));
+      case "neo_strip_begin":
+        return sendAction("NEOSTRIPBEGIN", block.getFieldValue("CHANNEL"), block.getFieldValue("PIN"),
+          clamp(await evaluate(inputBlock(block, "COUNT"), functionDepth), 1, 60));
+      case "neo_strip_set": {
+        const values = [];
+        for (const key of ["INDEX", "R", "G", "B"]) values.push(clamp(await evaluate(inputBlock(block, key), functionDepth), 0, key === "INDEX" ? 59 : 255));
+        return sendAction("NEOSTRIPSET", block.getFieldValue("CHANNEL"), ...values);
+      }
+      case "neo_strip_clear": return sendAction("NEOSTRIPCLEAR", block.getFieldValue("CHANNEL"));
       case "neo_begin":
         return sendAction("NEOBEGIN", block.getFieldValue("PIN"), clamp(await evaluate(inputBlock(block, "COUNT"), functionDepth), 1, 60));
       case "neo_set":
@@ -3110,10 +3202,10 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     if (!data?.workspace) throw new Error("OneMaker Arduino 프로젝트 파일이 아닙니다.");
     aiSessionReady = false;
     workspace.clear();
+    if (["uno", "nano", "nanoOldBootloader", "mega"].includes(data.board)) $("#boardType").value = data.board;
     Blockly.serialization.workspaces.load(data.workspace, workspace);
     migrateLegacyWakeWord();
     $("#projectName").value = data.name || "나의 아두이노 프로젝트";
-    if (["uno", "nano", "nanoOldBootloader"].includes(data.board)) $("#boardType").value = data.board;
     updateBoardTitle();
     refreshCode();
   }
@@ -3393,7 +3485,7 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     const line = value => `${indent}${value}\n`;
     switch (block.type) {
       case "control_stop": return line("while (true) { delay(100); } // 실행 멈추기 · 출력은 마지막 상태 유지");
-      case "control_wait": return line(`delay((unsigned long)(${cppInput(block, "SECONDS")}) * 1000UL);`);
+      case "control_wait": return line(`delay((unsigned long)((${cppInput(block, "SECONDS")}) * 1000.0f));`);
       case "control_forever":
         return line("while (true) {") + cppChain(block.getInputTargetBlock("DO"), `${indent}  `) + line("}");
       case "controls_repeat_ext": {
@@ -3488,6 +3580,22 @@ uint16_t pianoFrequency(int key, uint8_t high) {
           + line(`oled.print(${cppInput(block, "VALUE", '\"\"')});`);
       case "oled_clear": return line("oled.clear();");
       case "husky_algorithm": return line(`setHuskyAlgorithm(${block.getFieldValue("ALGORITHM")});`);
+      case "neo_strip_begin": {
+        const strip = `strips[${block.getFieldValue("CHANNEL")} - 1]`;
+        return line(`${strip}.updateType(NEO_GRB + NEO_KHZ800);`)
+          + line(`${strip}.setPin(${block.getFieldValue("PIN")});`)
+          + line(`${strip}.updateLength(constrain(${cppInput(block, "COUNT")}, 1, 60));`)
+          + line(`${strip}.begin(); ${strip}.clear(); ${strip}.show();`);
+      }
+      case "neo_strip_set": {
+        const strip = `strips[${block.getFieldValue("CHANNEL")} - 1]`;
+        return line(`${strip}.setPixelColor(${cppInput(block, "INDEX")}, ${strip}.Color(${cppInput(block, "R")}, ${cppInput(block, "G")}, ${cppInput(block, "B")}));`)
+          + line(`${strip}.show();`);
+      }
+      case "neo_strip_clear": {
+        const strip = `strips[${block.getFieldValue("CHANNEL")} - 1]`;
+        return line(`${strip}.clear(); ${strip}.show();`);
+      }
       case "neo_begin": return line("pixels.begin();") + line("pixels.clear();") + line("pixels.show();");
       case "neo_set":
         return line(`pixels.setPixelColor(${cppInput(block, "INDEX")}, pixels.Color(${cppInput(block, "R")}, ${cppInput(block, "G")}, ${cppInput(block, "B")}));`)
@@ -3598,9 +3706,11 @@ uint16_t pianoFrequency(int key, uint8_t high) {
     hardware.servoPins.forEach(pin => globals.push(`Servo ${cppIdentifier(pin, "servo")};`));
     if (hardware.lcd.enabled) globals.push(`LiquidCrystal_I2C lcd(0x${hardware.lcd.address.toString(16).toUpperCase()}, ${hardware.lcd.columns}, ${hardware.lcd.rows});`);
     if (hardware.oled.enabled) globals.push("SSD1306AsciiWire oled;", "uint8_t oledTextScale = 1;");
+    if ([...hardware.types].some(type => type.startsWith("neo_strip_"))) globals.push("Adafruit_NeoPixel strips[7];");
     if (hardware.neo.enabled) globals.push(`Adafruit_NeoPixel pixels(${hardware.neo.count}, ${hardware.neo.pin}, NEO_GRB + NEO_KHZ800);`);
     if (hardware.bluetooth.enabled) globals.push(`SoftwareSerial bluetooth(${hardware.bluetooth.rx}, ${hardware.bluetooth.tx}); // Arduino RX, TX`);
-    if (hardware.mp3.enabled) globals.push(`SoftwareSerial mp3Serial(${hardware.mp3.rx}, ${hardware.mp3.tx}); // Arduino RX, TX`);
+    const hardwareMp3 = isMega() && hardware.mp3.rx === 19 && hardware.mp3.tx === 18;
+    if (hardware.mp3.enabled) globals.push(hardwareMp3 ? "HardwareSerial &mp3Serial = Serial1;" : `SoftwareSerial mp3Serial(${hardware.mp3.rx}, ${hardware.mp3.tx}); // Arduino RX, TX`);
     if (hardware.husky.enabled) globals.push("HUSKYLENS huskylens;", "bool huskyReady = false;", "int8_t activeHuskyAlgorithm = -1;");
     if ([...hardware.types].some(type => type.startsWith("speech_"))) {
       globals.push('String aiSpeechResult = "";', "double aiSpeechNumber = 0;");
@@ -3783,14 +3893,14 @@ void sendMp3Command(uint8_t command, uint16_t parameter) {
   uint16_t checksum = 0 - (0xFF + 0x06 + command + packet[4] + packet[5] + packet[6]);
   packet[7] = checksum >> 8;
   packet[8] = checksum;
-  mp3Serial.listen();
+  ${hardwareMp3 ? "" : "mp3Serial.listen();"}
   mp3Serial.write(packet, sizeof(packet));
   delay(120);
 }
 
 void initializeMp3() {
   mp3Serial.begin(9600);
-  mp3Serial.listen();
+  ${hardwareMp3 ? "" : "mp3Serial.listen();"}
   delay(100);
   sendMp3Command(0x0C, 0);  // DFPlayer reset
   delay(2200);              // Wait for the microSD card to become ready
@@ -3843,7 +3953,7 @@ ${body}}
       ? "// 주의: 마이크 음성인식과 음성합성은 웹앱에서 처리하며, 아래 AI 함수는 블록 동작을 C++로 보여줍니다.\n"
       : "";
 
-    return `// OneMaker Arduino UNO·Nano Studio
+    return `// OneMaker Arduino Studio
 // 보드: ${$("#boardTitle").textContent}
 // 생성일: ${new Date().toLocaleDateString("ko-KR")}
 ${speechNote}
