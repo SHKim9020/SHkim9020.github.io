@@ -34,7 +34,13 @@
       }
     }
     if (!ended || !pages.has(0)) throw new Error("실행 시작점 또는 Intel HEX 종료 레코드가 없습니다.");
-    return [...pages].sort(([a], [b]) => a - b);
+    // The Mega bootloader erases sequentially from page zero, regardless of
+    // LOAD_ADDRESS. Flash skipped pages as blank so sparse HEX files also work.
+    const lastPage = Math.max(...pages.keys());
+    return Array.from({ length: lastPage / PAGE_SIZE + 1 }, (_, i) => {
+      const address = i * PAGE_SIZE;
+      return [address, pages.get(address) ?? new Uint8Array(PAGE_SIZE).fill(255)];
+    });
   }
 
   function frame(sequence, body) {

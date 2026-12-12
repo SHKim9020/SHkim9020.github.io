@@ -21,6 +21,7 @@ function bootloader({ badSignature = false, corrupt = false } = {}) {
   let address;
   let closed = false;
   let writes = 0;
+  let eraseAddress = 0;
   const reader = {
     read: async () => ({ value: queue.shift(), done: false }),
     cancel: async () => {},
@@ -35,7 +36,12 @@ function bootloader({ badSignature = false, corrupt = false } = {}) {
       if (code === 0x01) response.push(8, ...Buffer.from("AVRISP_2"));
       if (code === 0x1b) response.push([badSignature ? 0 : 0x1e, 0x98, 0x01][body[4]], 0);
       if (code === 0x06) address = (((body[1] & 0x7f) << 24) | (body[2] << 16) | (body[3] << 8) | body[4]) * 2;
-      if (code === 0x13) { memory.set(address, body.slice(10)); writes++; }
+      if (code === 0x13) {
+        assert.equal(address, eraseAddress, "Mega erases pages in address order");
+        eraseAddress += 256;
+        memory.set(address, body.slice(10));
+        writes++;
+      }
       if (code === 0x14) {
         const bytes = Uint8Array.from(memory.get(address));
         if (corrupt) bytes[0] ^= 1;
@@ -55,10 +61,11 @@ test("writes and verifies Mega pages, including flash above 128 KB", async () =>
   const device = bootloader();
   const progress = [];
   await upload(device.port, hex, percent => progress.push(percent));
-  assert.deepEqual([...device.memory.keys()], [0, 0x20100]);
+  assert.equal(device.memory.size, 514);
+  assert.equal(device.memory.get(0x20000)[0], 255);
   assert.equal(device.memory.get(0x20100)[1], 4);
   assert.equal(device.memory.get(0x20100)[2], 255);
-  assert.deepEqual(progress, [50, 100]);
+  assert.equal(progress.at(-1), 100);
   assert.ok(device.closed());
 });
 test("checks the MCU signature before writing", async () => {
